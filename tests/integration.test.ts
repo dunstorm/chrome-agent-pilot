@@ -37,6 +37,7 @@ class MockChromeExtension {
 			groupId: number | null;
 			inPilotGroup: boolean;
 			dialog: string | null;
+			hidden?: boolean;
 		}
 	>();
 	paused = false;
@@ -346,6 +347,9 @@ class MockChromeExtension {
 				}
 				if (method === "Runtime.evaluate") {
 					const expr = String(cdpParams.expression ?? "");
+					if (expr.trim() === "document.visibilityState") {
+						return { result: { value: tab.hidden ? "hidden" : "visible" } };
+					}
 					if (expr.includes("matched: ok")) {
 						return { result: { value: { matched: true, url: tab.url, title: tab.title } } };
 					}
@@ -702,6 +706,30 @@ describe("Chrome Agent Pilot relay & MCP integration", () => {
 
 		await callTool("click", { tabId: tabA, ref: "@1" });
 		await callTool("fill", { tabId: tabA, ref: "@2", text: "hello@example.com", submit: true });
+
+		// Attaching enables focus emulation so background tabs receive input and keep rendering.
+		expect(
+			ext.receivedActions.some(
+				(a) =>
+					a.action === "cdp" &&
+					String(a.params.tabId) === tabA &&
+					a.params.method === "Emulation.setFocusEmulationEnabled",
+			),
+		).toBe(true);
+
+		// A tab that still reports hidden must fail loudly instead of faking a click/keypress.
+		ext.tabs.get(Number(tabA))!.hidden = true;
+		for (const [name, args] of [
+			["click", { tabId: tabA, ref: "@1" }],
+			["press_key", { tabId: tabA, key: "k", modifiers: ["Meta"] }],
+			["fill", { tabId: tabA, ref: "@2", text: "x" }],
+		] as const) {
+			const res = await callRpc("tools/call", { name, arguments: args });
+			const result = res.result as { content: Array<{ text?: string }>; isError?: boolean };
+			expect(result.isError).toBe(true);
+			expect(result.content[0].text).toContain("is hidden");
+		}
+		ext.tabs.get(Number(tabA))!.hidden = false;
 
 		// group_tabs organizes pre-existing user tab 1 without attaching debugger
 		const groupedUser = await callTool("group_tabs", {

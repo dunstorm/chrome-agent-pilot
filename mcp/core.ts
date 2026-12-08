@@ -683,6 +683,11 @@ class RelayConnection {
 		await Promise.allSettled([
 			this.cdp(tabId, "Network.enable"),
 			this.cdp(tabId, "Log.enable"),
+			// Background tabs are "hidden": Chrome drops synthetic input to them and pauses
+			// requestAnimationFrame, so clicks/keys silently no-op and SPAs never re-render.
+			// Focus emulation makes the page behave as visible + focused without activating
+			// the tab, so the user's foreground tab is left alone.
+			this.cdp(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }),
 		]);
 	}
 
@@ -1131,6 +1136,23 @@ function keyDefinition(rawKey: string): { key: string; code: string; vk: number;
 	return { key: rawKey, code: rawKey, vk: 0 };
 }
 
+/** Whether the *browser* (not this server, which may be remote) runs on macOS. */
+function isMacBrowser(conn: RelayConnection): boolean {
+	return /Macintosh|Mac OS X/.test(conn.relay.browser ?? "");
+}
+
+// On macOS, Cmd-shortcuts sent via CDP fire keydown but do not run the native editing
+// command, so Cmd+A doesn't select all, Cmd+C doesn't copy, etc. Pass them explicitly.
+const MAC_EDIT_COMMANDS: Record<string, string> = { a: "selectAll", c: "copy", x: "cut", v: "paste", z: "undo" };
+
+function macEditCommand(key: string, mask: number): string | undefined {
+	if ((mask & 4) === 0 || (mask & (1 | 2)) !== 0) return undefined; // Meta, without Alt/Ctrl
+	const k = key.toLowerCase();
+	if (k === "z" && (mask & 8) !== 0) return "redo";
+	if ((mask & 8) !== 0) return undefined;
+	return MAC_EDIT_COMMANDS[k];
+}
+
 async function dispatchKey(
 	conn: RelayConnection,
 	tabId: number,
@@ -1140,6 +1162,7 @@ async function dispatchKey(
 	const def = keyDefinition(rawKey);
 	const mask = modifierBitmask(modifiers);
 	const hasCommandMod = (mask & (1 | 2 | 4)) !== 0;
+	const editCommand = isMacBrowser(conn) ? macEditCommand(def.key, mask) : undefined;
 
 	await conn.cdp(tabId, "Input.dispatchKeyEvent", {
 		type: "rawKeyDown",
@@ -1149,6 +1172,7 @@ async function dispatchKey(
 		nativeVirtualKeyCode: def.vk,
 		modifiers: mask,
 		...(def.text && !hasCommandMod ? { text: def.text, unmodifiedText: def.text } : {}),
+		...(editCommand ? { commands: [editCommand] } : {}),
 	});
 
 	if (def.text && !hasCommandMod && def.key !== "Enter") {
@@ -1171,6 +1195,21 @@ async function dispatchKey(
 		nativeVirtualKeyCode: def.vk,
 		modifiers: mask,
 	});
+}
+
+/**
+ * Input sent to a hidden page is silently dropped by Chrome. Focus emulation (set on attach)
+ * normally prevents that; if the page still reports hidden (e.g. emulation unsupported),
+ * retry once, then fail loudly instead of reporting a click/keypress that never happened.
+ */
+async function assertTabInteractable(conn: RelayConnection, tabId: number): Promise<void> {
+	const visibility = () => evalValue<string>(conn, tabId, "document.visibilityState");
+	if ((await visibility()) !== "hidden") return;
+	await conn.cdp(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+	if ((await visibility()) !== "hidden") return;
+	throw new Error(
+		`Tab ${tabId} is hidden and Chrome is not delivering input to it. Call activate_tab first, then retry.`,
+	);
 }
 
 async function dispatchClickAt(
@@ -2022,6 +2061,7 @@ export function createChromeAgentPilotCore(options: ChromeAgentPilotCoreOptions 
 				const button = buttonArg === "right" || buttonArg === "middle" ? buttonArg : "left";
 				const clickCount = asOptNumber(args.clickCount) ?? 1;
 				await conn.ensureTab(tabId);
+				await assertTabInteractable(conn, tabId);
 
 				let x = asOptNumber(args.x);
 				let y = asOptNumber(args.y);
@@ -2054,6 +2094,7 @@ export function createChromeAgentPilotCore(options: ChromeAgentPilotCoreOptions 
 				if (!ref && !selector) {
 					throw new Error("Provide ref or selector to identify the input element.");
 				}
+				await assertTabInteractable(conn, tabId);
 				const pt = await resolveElementCenter(conn, tabId, ref, selector);
 				await dispatchClickAt(conn, tabId, pt.x, pt.y, "left", 1);
 
@@ -2068,12 +2109,24 @@ export function createChromeAgentPilotCore(options: ChromeAgentPilotCoreOptions 
 							: document.querySelector(sel);
 						if (!el) return;
 						el.focus();
+						// Select existing content so insertText replaces it. Done in JS rather than
+						// with a Cmd/Ctrl+A chord, which is platform-dependent and unreliable via CDP.
+						if (!${clear ? "true" : "false"}) return;
+						if (typeof el.select === "function" && "value" in el) {
+							try { el.select(); } catch {}
+						} else if (el.isContentEditable) {
+							const range = document.createRange();
+							range.selectNodeContents(el);
+							const sel = window.getSelection();
+							sel.removeAllRanges();
+							sel.addRange(range);
+						}
 					})()`,
 				);
 
-				if (clear) {
-					await dispatchKey(conn, tabId, "a", [process.platform === "darwin" ? "Meta" : "Ctrl"]);
-					await dispatchKey(conn, tabId, "Backspace");
+				if (clear && text.length === 0) {
+					// Nothing to insert: delete the selection with a real key so input events fire.
+					await dispatchKey(conn, tabId, "Delete");
 				}
 				if (text.length > 0) {
 					await conn.cdp(tabId, "Input.insertText", { text });
@@ -2098,6 +2151,7 @@ export function createChromeAgentPilotCore(options: ChromeAgentPilotCoreOptions 
 					? args.modifiers.filter((m): m is string => typeof m === "string")
 					: undefined;
 				await conn.ensureTab(tabId);
+				await assertTabInteractable(conn, tabId);
 				await dispatchKey(conn, tabId, key, modifiers);
 				return textResult({ profile: conn.relay.profile, tabId: String(tabId), key, modifiers: modifiers ?? [] });
 			}
