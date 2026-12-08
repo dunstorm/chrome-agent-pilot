@@ -1,0 +1,12 @@
+{
+  "name": "chrome-agent-pilot",
+  "displayName": "Chrome Agent Pilot",
+  "version": "1.0.0",
+  "description": "Control your real logged-in Google Chrome tabs directly via a self-contained extension and localhost-authenticated relay with concurrent multi-tab support, tab grouping, and instant pause/detach controls.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "List my open Chrome tabs with Chrome Agent Pilot",
+    "Open two pages in parallel Chrome tabs and compare them",
+    "Inspect a tab in my logged-in Chrome and summarize it"
+  ]
+}

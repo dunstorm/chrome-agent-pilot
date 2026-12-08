@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="14" x2="112" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="34" y1="30" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+  <!-- ~10% outer margin: 12.8px -> rect at (13, 13) size 102x102 -->
+  <rect x="13" y="13" width="102" height="102" rx="24" fill="url(#bg)"/>
+  <rect x="14.5" y="14.5" width="99" height="99" rx="22.5" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Pilot navigation chevron / paper-plane pointer -->
+  <path d="M92 36L36 59.5L59 69L68.5 92L92 36Z" fill="url(#accent)" stroke="#F8FAFC" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="64" cy="64" r="4.5" fill="#0F172A" stroke="#F8FAFC" stroke-width="2"/>
+</svg>

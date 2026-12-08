@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chrome Agent Pilot</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon-32.png" alt="Chrome Agent Pilot" class="logo" />
+        <span class="title">Chrome Agent Pilot</span>
+      </div>
+      <span id="status-pill" class="pill pill-disconnected">Disconnected</span>
+    </header>
+
+    <section class="profile-card">
+      <label class="profile-label" for="profile-name-input">Profile</label>
+      <div class="profile-controls">
+        <input id="profile-name-input" class="profile-input" type="text" maxlength="32" placeholder="e.g. Work, Personal" />
+        <button id="save-profile-btn" class="btn-secondary" type="button">Save</button>
+      </div>
+    </section>
+
+    <section class="pause-card">
+      <div class="pause-text">
+        <div class="pause-title">Pause Automation</div>
+        <div class="pause-sub">Immediately detaches active tabs and blocks new commands</div>
+      </div>
+      <label class="switch" aria-label="Pause Automation">
+        <input id="pause-toggle" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </section>
+
+    <section class="tabs-section">
+      <div class="section-header">
+        <span id="tabs-heading" class="section-title">Active Tabs (0)</span>
+        <button id="detach-all-btn" class="btn-ghost" type="button" disabled>Detach All</button>
+      </div>
+      <div id="tabs-list" class="tabs-list">
+        <div class="empty-state">No tabs currently attached.</div>
+      </div>
+    </section>
+
+    <div id="error-banner" class="error-banner" hidden></div>
+
+    <footer class="footer">
+      <span id="relay-info" class="relay-info">Relay: offline</span>
+      <button id="reconnect-btn" class="btn-secondary" type="button">Reconnect</button>
+    </footer>
+  </div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

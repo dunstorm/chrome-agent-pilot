@@ -1,0 +1,13 @@
+{
+  "name": "chrome-agent-pilot",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install-all": "bun run scripts/install.ts",
+    "tunnel": "bun run scripts/tunnel.ts",
+    "test": "bun test",
+    "typecheck": "bun build --no-bundle --target=bun relay/native-host.ts mcp/core.ts mcp/chrome-agent-pilot-mcp.ts gateway/server.ts scripts/tunnel.ts scripts/install.ts --outdir /tmp/chrome-agent-pilot-check"
+  }
+}

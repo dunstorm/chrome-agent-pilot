@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "chrome-agent-pilot": {
+      "command": "bun",
+      "args": [
+        "run",
+        "~/.gemini/config/plugins/chrome-agent-pilot/server/chrome-agent-pilot-mcp.ts"
+      ]
+    }
+  }
+}
