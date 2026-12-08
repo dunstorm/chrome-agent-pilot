@@ -34,7 +34,7 @@ There are several "MCP for your real browser" projects. Chrome Agent Pilot focus
 ## Quick setup
 
 ```bash
-git clone <this repo> && cd chrome-agent-pilot
+git clone https://github.com/dunstorm/chrome-agent-pilot.git && cd chrome-agent-pilot
 bun run install-all
 ```
 
